@@ -1,0 +1,215 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String     @id @default(cuid())
+  name         String
+  email        String     @unique
+  passwordHash String
+  role         Role       @default(USER)
+  status       UserStatus @default(PENDING)
+  createdAt    DateTime   @default(now())
+
+  sessions  Session[]
+  templates Template[]
+  apiKeys   ApiKey[]
+  auditLogs AuditLog[]
+}
+
+enum Role {
+  ADMIN
+  USER
+}
+
+enum UserStatus {
+  PENDING
+  ACTIVE
+  BANNED
+}
+
+model Session {
+  id           String        @id @default(cuid())
+  name         String
+  phoneNumber  String?
+  status       SessionStatus @default(DISCONNECTED)
+  qrCode       String?
+  authDataPath String
+  settings     Json
+  userId       String
+  createdAt    DateTime      @default(now())
+
+  user        User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages    Message[]
+  queueJobs   QueueJob[]
+  autoReplies AutoReply[]
+  webhooks    Webhook[]
+  groups      WaGroup[]
+  blacklist   PhoneBlacklist[]
+}
+
+enum SessionStatus {
+  DISCONNECTED
+  CONNECTING
+  CONNECTED
+}
+
+model Message {
+  id         String        @id @default(cuid())
+  sessionId  String
+  to         String
+  type       MessageType
+  content    Json
+  status     MessageStatus @default(QUEUED)
+  sentAt     DateTime?
+  error      String?
+  queueJobId String?
+  createdAt  DateTime      @default(now())
+
+  session  Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  queueJob QueueJob? @relation(fields: [queueJobId], references: [id])
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  DOCUMENT
+  BUTTON
+  LIST
+}
+
+enum MessageStatus {
+  QUEUED
+  SENDING
+  SENT
+  FAILED
+}
+
+model QueueJob {
+  id          String      @id @default(cuid())
+  sessionId   String
+  name        String
+  type        QueueType
+  scheduledAt DateTime?
+  cronExpr    String?
+  templateId  String?
+  recipients  Json
+  status      QueueStatus @default(PENDING)
+  progress    Int         @default(0)
+  total       Int         @default(0)
+  bullJobId   String?
+  createdAt   DateTime    @default(now())
+
+  session  Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  messages Message[]
+}
+
+enum QueueType {
+  SCHEDULED
+  BLAST
+  RECURRING
+  API
+}
+
+enum QueueStatus {
+  PENDING
+  RUNNING
+  DONE
+  FAILED
+  PAUSED
+}
+
+model Template {
+  id        String   @id @default(cuid())
+  name      String
+  content   String
+  variables Json
+  userId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AutoReply {
+  id              String    @id @default(cuid())
+  sessionId       String
+  triggerKeyword  String
+  matchType       MatchType
+  responseContent String
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+enum MatchType {
+  EXACT
+  CONTAINS
+  REGEX
+}
+
+model Webhook {
+  id        String   @id @default(cuid())
+  sessionId String
+  url       String
+  events    Json
+  secret    String?
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model ApiKey {
+  id         String    @id @default(cuid())
+  userId     String
+  keyHash    String
+  keyPreview String
+  createdAt  DateTime  @default(now())
+  lastUsedAt DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String?
+  action     String
+  targetType String?
+  targetId   String?
+  meta       Json?
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+}
+
+model WaGroup {
+  id               String   @id @default(cuid())
+  sessionId        String
+  groupJid         String
+  name             String
+  participantCount Int
+  syncedAt         DateTime @default(now())
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, groupJid])
+}
+
+model PhoneBlacklist {
+  id        String   @id @default(cuid())
+  sessionId String
+  phone     String
+  reason    String?
+  addedAt   DateTime @default(now())
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, phone])
+}
