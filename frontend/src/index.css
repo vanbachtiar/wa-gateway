@@ -1,0 +1,18 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #25D366;
+  --color-primary-dark: #128C7E;
+  --color-primary-light: #DCF8C6;
+  --color-sidebar: #1a1a2e;
+  --color-sidebar-hover: #16213e;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    @apply bg-gray-50 text-gray-900 font-sans;
+  }
+}
