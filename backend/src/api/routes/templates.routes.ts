@@ -28,11 +28,17 @@ router.post('/', async (req, res) => {
 router.put('/:id', async (req, res) => {
   const parsed = schema.partial().safeParse(req.body)
   if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return }
+  // Verify ownership before update
+  const existing = await prisma.template.findFirst({ where: { id: req.params.id, userId: req.user!.userId } })
+  if (!existing) { res.status(404).json({ error: 'Template not found' }); return }
   const template = await prisma.template.update({ where: { id: req.params.id }, data: parsed.data })
   res.json(template)
 })
 
 router.delete('/:id', async (req, res) => {
+  // Verify ownership before delete
+  const existing = await prisma.template.findFirst({ where: { id: req.params.id, userId: req.user!.userId } })
+  if (!existing) { res.status(404).json({ error: 'Template not found' }); return }
   await prisma.template.delete({ where: { id: req.params.id } })
   res.json({ message: 'Deleted' })
 })
