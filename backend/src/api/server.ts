@@ -63,7 +63,7 @@ app.use('/api/v1/apikeys', apiKeysRoutes)
 app.use('/api/v1/audit-logs', auditLogsRoutes)
 
 // Serve React frontend (production)
-const FRONTEND_DIST = path.resolve(process.env.FRONTEND_DIST ?? '../frontend/dist')
+const FRONTEND_DIST = process.env.FRONTEND_DIST ?? path.join(__dirname, '..', '..', 'frontend', 'dist')
 app.use(express.static(FRONTEND_DIST))
 app.get('*', (_req, res) => {
   res.sendFile(path.join(FRONTEND_DIST, 'index.html'))
