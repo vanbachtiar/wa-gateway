@@ -11,7 +11,7 @@ export async function startScheduler() {
 
     for (const job of recurringJobs) {
       if (job.cronExpr && cron.validate(job.cronExpr)) {
-        await messageQueue.add('send', { queueJobId: job.id, content: {} })
+        await messageQueue.add('send', { queueJobId: job.id, content: job.content ?? {} })
         await prisma.queueJob.update({ where: { id: job.id }, data: { status: 'RUNNING' } })
       }
     }

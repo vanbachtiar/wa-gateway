@@ -99,6 +99,7 @@ model QueueJob {
   cronExpr    String?
   templateId  String?
   recipients  Json
+  content     Json?
   status      QueueStatus @default(PENDING)
   progress    Int         @default(0)
   total       Int         @default(0)

@@ -58,6 +58,7 @@ export async function createRecurringJob(data: {
       type: 'RECURRING',
       cronExpr: data.cronExpr,
       recipients: data.recipients,
+      content: data.content,
       total: data.recipients.length,
       status: 'PENDING',
     },
