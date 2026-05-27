@@ -6,6 +6,7 @@ import { baileysManager } from './wa/baileys-manager'
 import prisma from '../prisma'
 
 const sub = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379')
+const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379')
 
 async function main() {
   console.log('WA Worker starting...')

@@ -1,18 +1,27 @@
 import cron from 'node-cron'
+import * as cronParser from 'cron-parser'
 import prisma from '../../prisma'
 import { messageQueue } from '../../services/queue.service'
 
 export async function startScheduler() {
-  // Every minute: check for recurring jobs
   cron.schedule('* * * * *', async () => {
     const recurringJobs = await prisma.queueJob.findMany({
       where: { type: 'RECURRING', status: { in: ['PENDING', 'DONE'] }, cronExpr: { not: null } },
     })
 
+    const now = new Date()
     for (const job of recurringJobs) {
-      if (job.cronExpr && cron.validate(job.cronExpr)) {
-        await messageQueue.add('send', { queueJobId: job.id, content: job.content ?? {} })
-        await prisma.queueJob.update({ where: { id: job.id }, data: { status: 'RUNNING' } })
+      if (!job.cronExpr || !cron.validate(job.cronExpr)) continue
+      try {
+        const interval = cronParser.parseExpression(job.cronExpr)
+        const prev = interval.prev().toDate()
+        const diffMs = now.getTime() - prev.getTime()
+        if (diffMs < 60000) {
+          await messageQueue.add('send', { queueJobId: job.id, content: job.content ?? {} })
+          await prisma.queueJob.update({ where: { id: job.id }, data: { status: 'RUNNING' } })
+        }
+      } catch {
+        // skip invalid cron expressions
       }
     }
   })

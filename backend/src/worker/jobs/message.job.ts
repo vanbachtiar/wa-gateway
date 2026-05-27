@@ -1,10 +1,11 @@
-import { Worker, Job } from 'bullmq'
+import { Worker, Job, ConnectionOptions } from 'bullmq'
 import prisma from '../../prisma'
 import { baileysManager } from '../wa/baileys-manager'
 import { antiBanEngine, AntiBanSettings } from '../../utils/anti-ban'
 import { dispatchWebhook } from '../../utils/webhook-dispatcher'
+import { messageQueue } from '../../services/queue.service'
 
-const connection = { url: process.env.REDIS_URL ?? 'redis://localhost:6379', maxRetriesPerRequest: null } as any
+const connection: ConnectionOptions = { url: process.env.REDIS_URL ?? 'redis://localhost:6379', maxRetriesPerRequest: null }
 
 function applyVariables(template: string, variables: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => variables[key] ?? `{{${key}}}`)
@@ -36,10 +37,12 @@ export function startMessageWorker() {
           continue
         }
 
-        let check = await antiBanEngine.check(session.id, settings)
-        while (!check.allowed) {
-          await antiBanEngine.sleep(60000)
-          check = await antiBanEngine.check(session.id, settings)
+        const check = await antiBanEngine.check(session.id, settings)
+        if (!check.allowed) {
+          // Re-queue this job with a 60s delay so the worker can process other jobs
+          await messageQueue.add('send', { queueJobId, content }, { delay: 60000 })
+          await prisma.queueJob.update({ where: { id: queueJobId }, data: { status: 'PENDING' } })
+          return
         }
 
         await antiBanEngine.sleep(check.delayMs)

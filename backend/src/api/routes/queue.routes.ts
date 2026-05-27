@@ -12,6 +12,13 @@ const recipientSchema = z.array(z.object({
   variables: z.record(z.string()).default({}),
 }))
 
+async function checkQueueJobOwnership(jobId: string, userId: string, role: string) {
+  const job = await prisma.queueJob.findUnique({ where: { id: jobId }, include: { session: true } })
+  if (!job) return null
+  if (role !== 'ADMIN' && job.session.userId !== userId) return null
+  return job
+}
+
 router.get('/', async (req, res) => {
   const { sessionId, status, page = '1', limit = '20' } = req.query as Record<string, string>
   const result = await queueService.listJobs(sessionId, status, Number(page), Number(limit))
@@ -36,13 +43,21 @@ router.post('/blast', uploadCsv, async (req, res) => {
   const parsed = schema.safeParse(req.body)
   if (!parsed.success || !req.file) { res.status(400).json({ error: 'Missing required fields or CSV file' }); return }
 
-  const csv = fs.readFileSync(req.file.path, 'utf-8')
-  const lines = csv.trim().split('\n').slice(1)
-  const recipients = lines
-    .map(line => ({ phone: line.split(',')[0].trim().replace(/\D/g, ''), variables: {} as Record<string, string> }))
-    .filter(r => r.phone.length >= 8)
-
-  fs.unlinkSync(req.file.path)
+  let recipients: Array<{ phone: string; variables: Record<string, string> }>
+  try {
+    const csv = fs.readFileSync(req.file.path, 'utf-8')
+    const lines = csv.trim().split('\n').slice(1)
+    recipients = lines
+      .map(line => ({ phone: line.split(',')[0].trim().replace(/\D/g, ''), variables: {} as Record<string, string> }))
+      .filter(r => r.phone.length >= 8)
+  } catch (err: any) {
+    res.status(400).json({ error: 'Failed to parse CSV file' })
+    return
+  } finally {
+    if (req.file && fs.existsSync(req.file.path)) {
+      fs.unlinkSync(req.file.path)
+    }
+  }
 
   const job = await queueService.createBlastJob({
     sessionId: parsed.data.sessionId,
@@ -72,11 +87,15 @@ router.get('/:id', async (req, res) => {
 })
 
 router.post('/:id/pause', async (req, res) => {
-  const job = await queueService.pauseJob(req.params.id)
-  res.json(job)
+  const job = await checkQueueJobOwnership(req.params.id, req.user!.userId, req.user!.role)
+  if (!job) { res.status(404).json({ error: 'Not found' }); return }
+  const updated = await queueService.pauseJob(req.params.id)
+  res.json(updated)
 })
 
 router.delete('/:id', async (req, res) => {
+  const job = await checkQueueJobOwnership(req.params.id, req.user!.userId, req.user!.role)
+  if (!job) { res.status(404).json({ error: 'Not found' }); return }
   await queueService.deleteJob(req.params.id)
   res.json({ message: 'Deleted' })
 })

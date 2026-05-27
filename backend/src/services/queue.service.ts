@@ -1,7 +1,7 @@
-import { Queue } from 'bullmq'
+import { Queue, ConnectionOptions } from 'bullmq'
 import prisma from '../prisma'
 
-const connection = { url: process.env.REDIS_URL ?? 'redis://localhost:6379', maxRetriesPerRequest: null } as any
+const connection: ConnectionOptions = { url: process.env.REDIS_URL ?? 'redis://localhost:6379', maxRetriesPerRequest: null }
 export const messageQueue = new Queue('wa-messages', { connection })
 
 export async function createScheduledJob(data: {
