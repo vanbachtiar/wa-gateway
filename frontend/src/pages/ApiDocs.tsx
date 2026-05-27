@@ -1,3 +1,7 @@
 export default function ApiDocs() {
-  return <div className="p-6"><h2 className="text-xl font-semibold">API Docs</h2></div>
+  return (
+    <div className="h-[calc(100vh-3.5rem)]">
+      <iframe src="/api/v1/docs" className="w-full h-full border-0" title="API Documentation" />
+    </div>
+  )
 }
