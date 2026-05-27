@@ -21,7 +21,8 @@ client.interceptors.response.use(
         err.config.headers.Authorization = `Bearer ${data.accessToken}`
         return client(err.config)
       } catch {
-        localStorage.clear()
+        localStorage.removeItem('accessToken')
+        localStorage.removeItem('refreshToken')
         window.location.href = '/login'
       }
     }

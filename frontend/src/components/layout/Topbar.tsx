@@ -1,19 +1,10 @@
 import { Search, LogOut } from 'lucide-react'
-import { useNavigate } from 'react-router-dom'
-import { useAuthStore } from '../../store/auth.store'
-import { authApi } from '../../api/auth'
+import { useLogout } from '../../hooks/useLogout'
 
 interface Props { title: string }
 
 export default function Topbar({ title }: Props) {
-  const { clearAuth } = useAuthStore()
-  const navigate = useNavigate()
-
-  async function handleLogout() {
-    await authApi.logout().catch(() => {})
-    clearAuth()
-    navigate('/login')
-  }
+  const handleLogout = useLogout()
 
   return (
     <header className="h-14 bg-white border-b border-gray-100 flex items-center justify-between px-6 fixed top-0 right-0 left-60 z-10">

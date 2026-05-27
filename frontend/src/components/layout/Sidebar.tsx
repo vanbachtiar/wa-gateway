@@ -1,7 +1,7 @@
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
 import { LayoutDashboard, Smartphone, TestTube, FileText, Reply, Webhook, ListOrdered, Users2, BookOpen, ClipboardList, UserCheck, LogOut } from 'lucide-react'
 import { useAuthStore } from '../../store/auth.store'
-import { authApi } from '../../api/auth'
+import { useLogout } from '../../hooks/useLogout'
 import clsx from 'clsx'
 
 const navItems = [
@@ -25,14 +25,8 @@ const navItems = [
 ]
 
 export default function Sidebar() {
-  const { user, clearAuth } = useAuthStore()
-  const navigate = useNavigate()
-
-  async function handleLogout() {
-    await authApi.logout().catch(() => {})
-    clearAuth()
-    navigate('/login')
-  }
+  const { user } = useAuthStore()
+  const handleLogout = useLogout()
 
   return (
     <aside className="w-60 min-h-screen bg-white border-r border-gray-100 flex flex-col fixed left-0 top-0 bottom-0 z-10">
