@@ -115,6 +115,7 @@ enum QueueType {
   BLAST
   RECURRING
   API
+  METABASE
 }
 
 enum QueueStatus {
