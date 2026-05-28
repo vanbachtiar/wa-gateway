@@ -37,12 +37,20 @@ const createSchema = z.object({
 router.post('/', async (req, res) => {
   const parsed = createSchema.safeParse(req.body)
   if (!parsed.success) { res.status(400).json({ error: parsed.error.flatten() }); return }
-  const { scheduleType, scheduledAt, ...rest } = parsed.data
+  const { scheduleType, scheduledAt, cronExpr, sessionId, name, content } = parsed.data
   try {
+    const session = await prisma.session.findUnique({ where: { id: sessionId } })
+    if (!session) { res.status(404).json({ error: 'Session not found' }); return }
+    if (req.user!.role !== 'ADMIN' && session.userId !== req.user!.userId) {
+      res.status(403).json({ error: 'Forbidden' }); return
+    }
     const job = await queueService.createMetabaseJob({
-      ...rest,
+      sessionId,
+      name,
+      content,
       scheduleType,
-      scheduledAt: scheduledAt ? new Date(scheduledAt) : undefined,
+      scheduledAt: scheduleType === 'SCHEDULED' && scheduledAt ? new Date(scheduledAt) : undefined,
+      cronExpr: scheduleType === 'RECURRING' ? cronExpr : undefined,
     })
     res.status(201).json(job)
   } catch (err: any) {

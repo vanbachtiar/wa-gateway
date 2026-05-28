@@ -41,6 +41,14 @@ describe('parseCsv', () => {
   test('returns empty array for empty string', () => {
     expect(parseCsv('')).toHaveLength(0)
   })
+
+  test('handles CRLF line endings (Metabase actual output)', () => {
+    const csv = 'name,phone\r\nBudi,628111111111\r\nAni,628222222222'
+    const result = parseCsv(csv)
+    expect(result).toHaveLength(2)
+    expect(result[0]).toEqual({ name: 'Budi', phone: '628111111111' })
+    expect(result[1]).toEqual({ name: 'Ani', phone: '628222222222' })
+  })
 })
 
 describe('fetchCsv', () => {
