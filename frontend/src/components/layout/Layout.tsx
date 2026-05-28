@@ -3,7 +3,7 @@ import Sidebar from './Sidebar'
 import Topbar from './Topbar'
 
 const titles: Record<string, string> = {
-  '/': 'Dashboard', '/sessions': 'WA Sessions', '/api-tester': 'API Tester',
+  '/': 'Dashboard', '/inbox': 'Inbox', '/sessions': 'WA Sessions', '/api-tester': 'API Tester',
   '/templates': 'Templates', '/auto-reply': 'Auto-Reply', '/webhooks': 'Webhooks (n8n)',
   '/queue': 'Message Queue', '/groups': 'WA Groups', '/api-docs': 'API Docs',
   '/audit-logs': 'Audit Logs', '/user-approvals': 'User Approvals',

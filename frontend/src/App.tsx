@@ -14,6 +14,7 @@ import Groups from './pages/Groups'
 import ApiDocs from './pages/ApiDocs'
 import AuditLogs from './pages/AuditLogs'
 import UserApprovals from './pages/UserApprovals'
+import Inbox from './pages/Inbox'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { user } = useAuthStore()
@@ -27,6 +28,7 @@ export default function App() {
         <Route path="/login" element={<Login />} />
         <Route path="/" element={<PrivateRoute><Layout /></PrivateRoute>}>
           <Route index element={<Dashboard />} />
+          <Route path="inbox" element={<Inbox />} />
           <Route path="sessions" element={<Sessions />} />
           <Route path="api-tester" element={<ApiTester />} />
           <Route path="templates" element={<Templates />} />
