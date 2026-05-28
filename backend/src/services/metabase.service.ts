@@ -6,7 +6,7 @@ export function extractCardUuid(publicUrl: string): string {
   return match[1]
 }
 
-function parseRow(line: string): string[] {
+export function parseRow(line: string): string[] {
   const result: string[] = []
   let current = ''
   let inQuotes = false
@@ -46,7 +46,8 @@ export async function fetchCsv(publicUrl: string): Promise<string> {
 
 export async function previewData(publicUrl: string): Promise<{ columns: string[]; rows: Record<string, string>[] }> {
   const csv = await fetchCsv(publicUrl)
-  const rows = parseCsv(csv)
-  const columns = rows.length > 0 ? Object.keys(rows[0]) : []
-  return { columns, rows: rows.slice(0, 5) }
+  const lines = csv.trim().split('\n').filter(Boolean)
+  const columns = lines.length > 0 ? parseRow(lines[0]) : []
+  const rows = parseCsv(csv).slice(0, 5)
+  return { columns, rows }
 }

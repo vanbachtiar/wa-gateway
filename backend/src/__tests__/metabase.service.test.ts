@@ -1,6 +1,6 @@
 jest.mock('axios')
 import axios from 'axios'
-import { extractCardUuid, parseCsv, previewData } from '../services/metabase.service'
+import { extractCardUuid, parseCsv, previewData, fetchCsv } from '../services/metabase.service'
 
 const mockAxios = axios as jest.Mocked<typeof axios>
 
@@ -40,6 +40,18 @@ describe('parseCsv', () => {
 
   test('returns empty array for empty string', () => {
     expect(parseCsv('')).toHaveLength(0)
+  })
+})
+
+describe('fetchCsv', () => {
+  test('builds correct Metabase CSV API URL and returns response data', async () => {
+    mockAxios.get = jest.fn().mockResolvedValue({ data: 'name,phone\nBudi,628111111111' })
+    const result = await fetchCsv('https://metabase.example.com/public/question/abc12345-1234-1234-1234-abcdef012345')
+    expect(mockAxios.get).toHaveBeenCalledWith(
+      'https://metabase.example.com/api/public/card/abc12345-1234-1234-1234-abcdef012345/query/csv',
+      expect.objectContaining({ responseType: 'text', timeout: 30000 })
+    )
+    expect(result).toBe('name,phone\nBudi,628111111111')
   })
 })
 
