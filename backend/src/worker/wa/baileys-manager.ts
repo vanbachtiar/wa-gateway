@@ -5,6 +5,7 @@ import makeWASocket, {
   makeCacheableSignalKeyStore,
   proto,
   WASocket,
+  downloadMediaMessage,
 } from '@whiskeysockets/baileys'
 import { Boom } from '@hapi/boom'
 import path from 'path'
@@ -14,6 +15,8 @@ import prisma from '../../prisma'
 import * as sessionService from '../../services/session.service'
 import { antiBanEngine } from '../../utils/anti-ban'
 import { dispatchWebhook } from '../../utils/webhook-dispatcher'
+import { inboxEvents } from '../../utils/inbox-events'
+import { detectMsgType, mimeToExt } from '../../utils/inbox-helpers'
 
 const SESSION_DIR = process.env.SESSION_DIR ?? './sessions'
 
@@ -149,9 +152,7 @@ export class BaileysManager {
   private async handleIncomingMessage(sessionId: string, msg: proto.IWebMessageInfo): Promise<void> {
     const from = msg.key.remoteJid ?? ''
     const phone = from.split('@')[0]
-    const text = msg.message?.conversation
-      ?? msg.message?.extendedTextMessage?.text
-      ?? ''
+    const { type, text, mimeType, mediaName, hasMedia } = detectMsgType(msg)
 
     await dispatchWebhook(sessionId, 'message', {
       from: phone,
@@ -165,19 +166,55 @@ export class BaileysManager {
       return
     }
 
-    const rules = await prisma.autoReply.findMany({ where: { sessionId, isActive: true } })
-    for (const rule of rules) {
-      let matches = false
-      if (rule.matchType === 'EXACT') matches = text.toLowerCase() === rule.triggerKeyword.toLowerCase()
-      else if (rule.matchType === 'CONTAINS') matches = text.toLowerCase().includes(rule.triggerKeyword.toLowerCase())
-      else if (rule.matchType === 'REGEX') {
-        try { matches = new RegExp(rule.triggerKeyword, 'i').test(text) } catch { matches = false }
+    if (type === 'TEXT') {
+      const rules = await prisma.autoReply.findMany({ where: { sessionId, isActive: true } })
+      for (const rule of rules) {
+        let matches = false
+        if (rule.matchType === 'EXACT') matches = text.toLowerCase() === rule.triggerKeyword.toLowerCase()
+        else if (rule.matchType === 'CONTAINS') matches = text.toLowerCase().includes(rule.triggerKeyword.toLowerCase())
+        else if (rule.matchType === 'REGEX') {
+          try { matches = new RegExp(rule.triggerKeyword, 'i').test(text) } catch { matches = false }
+        }
+        if (matches) { await this.sendText(sessionId, phone, rule.responseContent); break }
       }
+    }
 
-      if (matches) {
-        await this.sendText(sessionId, phone, rule.responseContent)
-        break
+    let mediaPath: string | undefined
+    if (hasMedia && mimeType && msg.key.id) {
+      try {
+        const buffer = await downloadMediaMessage(msg, 'buffer', {}) as Buffer
+        const ext = mimeToExt(mimeType)
+        const dir = path.join('./uploads/inbox', sessionId)
+        fs.mkdirSync(dir, { recursive: true })
+        const filename = `${msg.key.id}.${ext}`
+        fs.writeFileSync(path.join(dir, filename), buffer)
+        mediaPath = `${sessionId}/${filename}`
+      } catch (err) {
+        console.error('Failed to download inbox media:', err)
       }
+    }
+
+    try {
+      const saved = await prisma.inboxMessage.upsert({
+        where: { sessionId_waMessageId: { sessionId, waMessageId: msg.key.id! } },
+        create: {
+          sessionId,
+          jid: from,
+          waMessageId: msg.key.id!,
+          direction: 'IN',
+          type,
+          text: text || null,
+          mediaPath: mediaPath ?? null,
+          mediaName: mediaName ?? null,
+          mimeType: mimeType ?? null,
+          senderName: msg.pushName ?? null,
+          timestamp: new Date(Number(msg.messageTimestamp) * 1000),
+        },
+        update: {},
+      })
+      inboxEvents.emit(sessionId, saved)
+    } catch (err) {
+      console.error('Failed to save inbox message:', err)
     }
   }
 }
