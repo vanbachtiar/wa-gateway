@@ -19,6 +19,7 @@ import webhooksRoutes from './routes/webhooks.routes'
 import groupsRoutes from './routes/groups.routes'
 import apiKeysRoutes from './routes/api-keys.routes'
 import auditLogsRoutes from './routes/audit-logs.routes'
+import metabaseBlastRoutes from './routes/metabase-blast.routes'
 
 const app = express()
 
@@ -61,6 +62,7 @@ app.use('/api/v1/sessions', webhooksRoutes)
 app.use('/api/v1/sessions', groupsRoutes)
 app.use('/api/v1/apikeys', apiKeysRoutes)
 app.use('/api/v1/audit-logs', auditLogsRoutes)
+app.use('/api/v1/metabase-blast', metabaseBlastRoutes)
 
 // Serve React frontend (production)
 const FRONTEND_DIST = process.env.FRONTEND_DIST ?? path.join(__dirname, '..', '..', 'frontend', 'dist')
