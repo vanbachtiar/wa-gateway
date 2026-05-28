@@ -20,6 +20,7 @@ import groupsRoutes from './routes/groups.routes'
 import apiKeysRoutes from './routes/api-keys.routes'
 import auditLogsRoutes from './routes/audit-logs.routes'
 import metabaseBlastRoutes from './routes/metabase-blast.routes'
+import inboxRoutes, { inboxSseHandler } from './routes/inbox.routes'
 
 const app = express()
 
@@ -50,6 +51,10 @@ app.get('/api/v1/docs/spec.json', (_req, res) => res.json(swaggerSpec))
 // Public routes
 app.use('/api/v1/auth', authRoutes)
 
+// Pre-auth: SSE and media (browsers can't send Authorization headers for these)
+app.get('/api/v1/inbox/events', inboxSseHandler)
+app.use('/api/v1/inbox/media', express.static(path.resolve('./uploads/inbox')))
+
 // Protected routes
 app.use('/api/v1', authMiddleware, auditMiddleware)
 app.use('/api/v1/users', usersRoutes)
@@ -63,6 +68,7 @@ app.use('/api/v1/sessions', groupsRoutes)
 app.use('/api/v1/apikeys', apiKeysRoutes)
 app.use('/api/v1/audit-logs', auditLogsRoutes)
 app.use('/api/v1/metabase-blast', metabaseBlastRoutes)
+app.use('/api/v1/inbox', inboxRoutes)
 
 // Serve React frontend (production)
 const FRONTEND_DIST = process.env.FRONTEND_DIST ?? path.join(__dirname, '..', '..', 'frontend', 'dist')
