@@ -49,8 +49,9 @@ model Session {
   queueJobs   QueueJob[]
   autoReplies AutoReply[]
   webhooks    Webhook[]
-  groups      WaGroup[]
-  blacklist   PhoneBlacklist[]
+  groups        WaGroup[]
+  blacklist     PhoneBlacklist[]
+  inboxMessages InboxMessage[]
 }
 
 enum SessionStatus {
@@ -214,4 +215,40 @@ model PhoneBlacklist {
   session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@unique([sessionId, phone])
+}
+
+enum MsgDirection {
+  IN
+  OUT
+}
+
+enum InboxMsgType {
+  TEXT
+  IMAGE
+  DOCUMENT
+  AUDIO
+  VIDEO
+  OTHER
+}
+
+model InboxMessage {
+  id          String       @id @default(cuid())
+  sessionId   String
+  jid         String
+  waMessageId String
+  direction   MsgDirection
+  type        InboxMsgType
+  text        String?
+  mediaPath   String?
+  mediaName   String?
+  mimeType    String?
+  senderName  String?
+  timestamp   DateTime
+  createdAt   DateTime     @default(now())
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@unique([sessionId, waMessageId])
+  @@index([sessionId, jid, timestamp])
+  @@index([sessionId, timestamp])
 }
