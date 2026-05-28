@@ -6,7 +6,7 @@ import { messageQueue } from '../../services/queue.service'
 export async function startScheduler() {
   cron.schedule('* * * * *', async () => {
     const recurringJobs = await prisma.queueJob.findMany({
-      where: { type: 'RECURRING', status: { in: ['PENDING', 'DONE'] }, cronExpr: { not: null } },
+      where: { type: { in: ['RECURRING', 'METABASE'] }, status: { in: ['PENDING', 'DONE'] }, cronExpr: { not: null } },
     })
 
     const now = new Date()
