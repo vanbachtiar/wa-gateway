@@ -9,6 +9,7 @@ import Templates from './pages/Templates'
 import AutoReply from './pages/AutoReply'
 import Webhooks from './pages/Webhooks'
 import MessageQueue from './pages/MessageQueue'
+import MetabaseBlast from './pages/MetabaseBlast'
 import Groups from './pages/Groups'
 import ApiDocs from './pages/ApiDocs'
 import AuditLogs from './pages/AuditLogs'
@@ -32,6 +33,7 @@ export default function App() {
           <Route path="auto-reply" element={<AutoReply />} />
           <Route path="webhooks" element={<Webhooks />} />
           <Route path="queue" element={<MessageQueue />} />
+          <Route path="metabase-blast" element={<MetabaseBlast />} />
           <Route path="groups" element={<Groups />} />
           <Route path="api-docs" element={<ApiDocs />} />
           <Route path="audit-logs" element={<AuditLogs />} />

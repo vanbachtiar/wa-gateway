@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, Smartphone, TestTube, FileText, Reply, Webhook, ListOrdered, Users2, BookOpen, ClipboardList, UserCheck, LogOut } from 'lucide-react'
+import { LayoutDashboard, Smartphone, TestTube, FileText, Reply, Webhook, ListOrdered, Users2, BookOpen, ClipboardList, UserCheck, LogOut, Database } from 'lucide-react'
 import { useAuthStore } from '../../store/auth.store'
 import { useLogout } from '../../hooks/useLogout'
 import clsx from 'clsx'
@@ -16,6 +16,7 @@ const navItems = [
     { label: 'Webhooks (n8n)', path: '/webhooks', icon: Webhook },
     { label: 'Message Queue', path: '/queue', icon: ListOrdered },
     { label: 'WA Groups', path: '/groups', icon: Users2 },
+    { label: 'Metabase Blast', path: '/metabase-blast', icon: Database },
   ]},
   { group: 'SYSTEM', items: [
     { label: 'API Docs', path: '/api-docs', icon: BookOpen },
