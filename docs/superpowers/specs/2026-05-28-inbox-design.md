@@ -99,7 +99,7 @@ inboxEvents.setMaxListeners(100)
 | `GET` | `/api/v1/inbox/chats` | Chat list — latest message per JID for a session. Query: `?sessionId=` |
 | `GET` | `/api/v1/inbox/chats/:jid/messages` | Paginated message history for one JID. Query: `?sessionId=&page=&limit=50` |
 | `POST` | `/api/v1/inbox/chats/:jid/reply` | Send reply, persist as OUT, emit SSE. Body: `{ sessionId, text }` |
-| `GET` | `/api/v1/inbox/events` | SSE stream. Query: `?sessionId=`. Pushes new InboxMessage JSON on each incoming message. |
+| `GET` | `/api/v1/inbox/events` | SSE stream. Query: `?sessionId=&token=`. Pushes new InboxMessage JSON on each incoming message. Auth via query param (EventSource cannot set headers). |
 | `GET` | `/api/v1/inbox/media/:sessionId/:filename` | Serve media files from `./uploads/inbox/`. Streams file with correct Content-Type. |
 
 **Chat list response shape:**
@@ -234,7 +234,8 @@ SSE is handled directly via `new EventSource(...)` in the component (not via axi
 ```ts
 useEffect(() => {
   if (!sessionId) return
-  const es = new EventSource(`/api/v1/inbox/events?sessionId=${sessionId}`, { withCredentials: true })
+  const token = localStorage.getItem('accessToken') ?? ''
+  const es = new EventSource(`/api/v1/inbox/events?sessionId=${sessionId}&token=${token}`)
   es.onmessage = (e) => {
     const msg = JSON.parse(e.data)
     // if msg.jid === activeJid → append to messages
