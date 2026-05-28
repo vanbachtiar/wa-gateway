@@ -4,11 +4,21 @@ import { baileysManager } from '../wa/baileys-manager'
 import { antiBanEngine, AntiBanSettings } from '../../utils/anti-ban'
 import { dispatchWebhook } from '../../utils/webhook-dispatcher'
 import { messageQueue } from '../../services/queue.service'
+import { fetchCsv, parseCsv } from '../../services/metabase.service'
 
 const connection: ConnectionOptions = { url: process.env.REDIS_URL ?? 'redis://localhost:6379', maxRetriesPerRequest: null }
 
 function applyVariables(template: string, variables: Record<string, string>): string {
   return template.replace(/\{\{(\w+)\}\}/g, (_, key) => variables[key] ?? `{{${key}}}`)
+}
+
+interface MetabaseJobContent {
+  metabaseUrl: string
+  recipientType: 'PHONE' | 'GROUP'
+  recipientColumn: string
+  useTemplate: boolean
+  messageTemplate: string
+  message: string
 }
 
 export function startMessageWorker() {
@@ -25,9 +35,38 @@ export function startMessageWorker() {
 
       await prisma.queueJob.update({ where: { id: queueJobId }, data: { status: 'RUNNING' } })
 
-      const recipients = queueJob.recipients as Array<{ phone: string; variables: Record<string, string> }>
+      let recipients = queueJob.recipients as Array<{ phone: string; variables: Record<string, string> }>
+
+      // For METABASE jobs: build recipients from fresh Metabase CSV data at runtime
+      if (queueJob.type === 'METABASE') {
+        const mc = queueJob.content as unknown as MetabaseJobContent
+        const csv = await fetchCsv(mc.metabaseUrl)
+        const rows = parseCsv(csv)
+
+        if (mc.recipientType === 'GROUP') {
+          const groups = await prisma.waGroup.findMany({ where: { sessionId: queueJob.sessionId } })
+          const groupMap = new Map(groups.map(g => [g.name.toLowerCase(), g.groupJid]))
+          recipients = rows
+            .filter(row => row[mc.recipientColumn])
+            .flatMap(row => {
+              const jid = groupMap.get(row[mc.recipientColumn].toLowerCase())
+              return jid ? [{ phone: jid, variables: row }] : []
+            })
+        } else {
+          recipients = rows
+            .filter(row => row[mc.recipientColumn])
+            .map(row => ({
+              phone: row[mc.recipientColumn].replace(/\D/g, ''),
+              variables: row,
+            }))
+            .filter(r => r.phone.length >= 8)
+        }
+
+        await prisma.queueJob.update({ where: { id: queueJobId }, data: { total: recipients.length, progress: 0 } })
+      }
+
       const settings = session.settings as unknown as AntiBanSettings
-      let progress = queueJob.progress
+      let progress = queueJob.type === 'METABASE' ? 0 : queueJob.progress
 
       for (const recipient of recipients.slice(progress)) {
         const blacklisted = await antiBanEngine.isBlacklisted(session.id, recipient.phone)
@@ -39,7 +78,6 @@ export function startMessageWorker() {
 
         const check = await antiBanEngine.check(session.id, settings)
         if (!check.allowed) {
-          // Re-queue this job with a 60s delay so the worker can process other jobs
           await messageQueue.add('send', { queueJobId, content }, { delay: 60000 })
           await prisma.queueJob.update({ where: { id: queueJobId }, data: { status: 'PENDING' } })
           return
@@ -47,7 +85,16 @@ export function startMessageWorker() {
 
         await antiBanEngine.sleep(check.delayMs)
 
-        const text = applyVariables((content as any).message ?? '', recipient.variables)
+        // Resolve message text: METABASE uses its own content fields, others use BullMQ payload content
+        let text: string
+        if (queueJob.type === 'METABASE') {
+          const mc = queueJob.content as unknown as MetabaseJobContent
+          text = mc.useTemplate
+            ? applyVariables(mc.messageTemplate, recipient.variables)
+            : mc.message
+        } else {
+          text = applyVariables((content as any).message ?? '', recipient.variables)
+        }
 
         const msg = await prisma.message.create({
           data: {
