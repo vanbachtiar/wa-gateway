@@ -65,6 +65,48 @@ export async function createRecurringJob(data: {
   })
 }
 
+export async function createMetabaseJob(data: {
+  sessionId: string
+  name: string
+  scheduleType: 'IMMEDIATE' | 'SCHEDULED' | 'RECURRING'
+  scheduledAt?: Date
+  cronExpr?: string
+  content: {
+    metabaseUrl: string
+    recipientType: 'PHONE' | 'GROUP'
+    recipientColumn: string
+    useTemplate: boolean
+    messageTemplate: string
+    message: string
+  }
+}) {
+  const job = await prisma.queueJob.create({
+    data: {
+      sessionId: data.sessionId,
+      name: data.name,
+      type: 'METABASE',
+      scheduledAt: data.scheduledAt,
+      cronExpr: data.cronExpr,
+      recipients: [],
+      content: data.content,
+      total: 0,
+      status: 'PENDING',
+    },
+  })
+
+  if (data.scheduleType === 'IMMEDIATE') {
+    const bullJob = await messageQueue.add('send', { queueJobId: job.id, content: {} })
+    await prisma.queueJob.update({ where: { id: job.id }, data: { bullJobId: bullJob.id } })
+  } else if (data.scheduleType === 'SCHEDULED' && data.scheduledAt) {
+    const delay = data.scheduledAt.getTime() - Date.now()
+    const bullJob = await messageQueue.add('send', { queueJobId: job.id, content: {} }, { delay: Math.max(delay, 0) })
+    await prisma.queueJob.update({ where: { id: job.id }, data: { bullJobId: bullJob.id } })
+  }
+  // RECURRING: scheduler.job.ts picks it up via cronExpr
+
+  return job
+}
+
 export async function listJobs(sessionId?: string, status?: string, page = 1, limit = 20) {
   const where: Record<string, any> = {}
   if (sessionId) where.sessionId = sessionId
