@@ -15,6 +15,7 @@ import ApiDocs from './pages/ApiDocs'
 import AuditLogs from './pages/AuditLogs'
 import UserApprovals from './pages/UserApprovals'
 import Inbox from './pages/Inbox'
+import FlowBuilder from './pages/FlowBuilder'
 
 function PrivateRoute({ children }: { children: React.ReactNode }) {
   const { user } = useAuthStore()
@@ -40,6 +41,7 @@ export default function App() {
           <Route path="api-docs" element={<ApiDocs />} />
           <Route path="audit-logs" element={<AuditLogs />} />
           <Route path="user-approvals" element={<UserApprovals />} />
+          <Route path="flow-builder" element={<FlowBuilder />} />
         </Route>
       </Routes>
     </BrowserRouter>

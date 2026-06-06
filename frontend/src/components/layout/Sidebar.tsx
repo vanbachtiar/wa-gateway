@@ -1,5 +1,5 @@
 import { NavLink } from 'react-router-dom'
-import { LayoutDashboard, MessageSquare, Smartphone, TestTube, FileText, Reply, Webhook, ListOrdered, Users2, BookOpen, ClipboardList, UserCheck, LogOut, Database } from 'lucide-react'
+import { LayoutDashboard, MessageSquare, Smartphone, TestTube, FileText, Reply, Webhook, ListOrdered, Users2, BookOpen, ClipboardList, UserCheck, LogOut, Database, Workflow } from 'lucide-react'
 import { useAuthStore } from '../../store/auth.store'
 import { useLogout } from '../../hooks/useLogout'
 import clsx from 'clsx'
@@ -18,6 +18,7 @@ const navItems = [
     { label: 'Message Queue', path: '/queue', icon: ListOrdered },
     { label: 'WA Groups', path: '/groups', icon: Users2 },
     { label: 'Metabase Blast', path: '/metabase-blast', icon: Database },
+    { label: 'Flow Builder', path: '/flow-builder', icon: Workflow },
   ]},
   { group: 'SYSTEM', items: [
     { label: 'API Docs', path: '/api-docs', icon: BookOpen },
