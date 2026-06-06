@@ -1,4 +1,5 @@
 import { Router, Request, Response } from 'express'
+import { Prisma } from '@prisma/client'
 import { FlowService } from '../../services/flow.service'
 
 const router = Router()
@@ -63,6 +64,9 @@ router.put('/:id', async (req: Request, res: Response) => {
     const flow = await FlowService.update(req.params['id'] as string, req.body)
     res.json(flow)
   } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
+      return res.status(404).json({ error: 'Flow not found' })
+    }
     res.status(500).json({ error: 'Failed to update flow' })
   }
 })
@@ -72,6 +76,9 @@ router.delete('/:id', async (req: Request, res: Response) => {
     await FlowService.delete(req.params['id'] as string)
     res.status(204).end()
   } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2025') {
+      return res.status(404).json({ error: 'Flow not found' })
+    }
     res.status(500).json({ error: 'Failed to delete flow' })
   }
 })
@@ -84,8 +91,8 @@ router.post('/:id/copy', async (req: Request, res: Response) => {
     }
     const flow = await FlowService.copyToSession(req.params['id'] as string, targetSessionId)
     res.status(201).json(flow)
-  } catch (err: any) {
-    if (err.message === 'Source flow not found') {
+  } catch (err) {
+    if (err instanceof Error && err.message === 'Source flow not found') {
       return res.status(404).json({ error: err.message })
     }
     res.status(500).json({ error: 'Failed to copy flow' })
