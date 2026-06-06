@@ -17,6 +17,7 @@ import { antiBanEngine } from '../../utils/anti-ban'
 import { dispatchWebhook } from '../../utils/webhook-dispatcher'
 import Redis from 'ioredis'
 import { detectMsgType, mimeToExt } from '../../utils/inbox-helpers'
+import { FlowEngine } from '../../services/flow-engine'
 
 const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379')
 
@@ -227,6 +228,13 @@ export class BaileysManager {
       await redis.publish('wa:inbox-message', JSON.stringify({ sessionId, message: saved }))
     } catch (err) {
       console.error('Failed to save inbox message:', err)
+    }
+
+    const sock = this.sockets.get(sessionId)
+    if (sock) {
+      FlowEngine.handle(msg, sessionId, sock).catch((err) =>
+        console.error('[FlowEngine] Unhandled error:', err)
+      )
     }
   }
 }
