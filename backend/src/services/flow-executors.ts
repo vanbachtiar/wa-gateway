@@ -148,9 +148,10 @@ function evaluateCondition(
   incomingText: string
 ): string {
   // Replace {{reply}} with incoming text, other {{vars}} with values
-  const expr = data.expression
-    .replace(/\{\{reply\}\}/g, incomingText)
-    .replace(/\{\{(\w+)\}\}/g, (_, key) => variables[key] ?? '')
+  const expr = interpolate(
+    data.expression.replace(/\{\{reply\}\}/g, incomingText),
+    variables
+  )
 
   // Evaluate simple expressions: == , !=, contains
   const eqMatch = expr.match(/^(.+?)\s*==\s*['"](.+?)['"]$/)
@@ -162,5 +163,7 @@ function evaluateCondition(
   const containsMatch = expr.match(/^(.+?)\s+contains\s+['"](.+?)['"]$/)
   if (containsMatch) return containsMatch[1].trim().includes(containsMatch[2]) ? 'true' : 'false'
 
+  // No pattern matched — unknown expression syntax
+  console.warn('[FlowEngine] evaluateCondition: unrecognised expression, defaulting to true:', data.expression)
   return 'true'
 }
