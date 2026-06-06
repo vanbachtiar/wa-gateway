@@ -23,6 +23,7 @@ import apiKeysRoutes from './routes/api-keys.routes'
 import auditLogsRoutes from './routes/audit-logs.routes'
 import metabaseBlastRoutes from './routes/metabase-blast.routes'
 import inboxRoutes, { inboxSseHandler } from './routes/inbox.routes'
+import flowsRoutes from './routes/flows.routes'
 
 // Bridge: Worker publishes new inbox messages to Redis → API forwards to SSE listeners
 const redisSub = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379')
@@ -79,6 +80,7 @@ app.use('/api/v1/apikeys', apiKeysRoutes)
 app.use('/api/v1/audit-logs', auditLogsRoutes)
 app.use('/api/v1/metabase-blast', metabaseBlastRoutes)
 app.use('/api/v1/inbox', inboxRoutes)
+app.use('/api/v1/flows', flowsRoutes)
 
 // Serve React frontend (production)
 const FRONTEND_DIST = path.resolve(process.env.FRONTEND_DIST ?? path.join(__dirname, '..', '..', 'frontend', 'dist'))
