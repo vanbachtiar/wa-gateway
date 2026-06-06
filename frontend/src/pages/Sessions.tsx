@@ -13,6 +13,7 @@ export default function Sessions() {
   const [settingsSession, setSettingsSession] = useState<any | null>(null)
   const [newName, setNewName] = useState('')
   const [creating, setCreating] = useState(false)
+  const [createError, setCreateError] = useState('')
 
   async function load() {
     setLoading(true)
@@ -43,27 +44,36 @@ export default function Sessions() {
     e.preventDefault()
     if (!newName.trim()) return
     setCreating(true)
-    await sessionsApi.create(newName)
-    setNewName('')
-    setCreating(false)
-    await load()
+    setCreateError('')
+    try {
+      await sessionsApi.create(newName)
+      setNewName('')
+      await load()
+    } catch (err: any) {
+      setCreateError(err.response?.data?.error ?? 'Gagal membuat session')
+    } finally {
+      setCreating(false)
+    }
   }
 
   return (
     <div className="p-6">
       <div className="flex items-center justify-between mb-6">
         <h2 className="text-xl font-semibold text-gray-900">WA Sessions</h2>
-        <form onSubmit={handleCreate} className="flex gap-2">
-          <input
-            type="text" placeholder="Nama session..." value={newName}
-            onChange={e => setNewName(e.target.value)}
-            className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
-          />
-          <button type="submit" disabled={creating || !newName.trim()}
-            className="flex items-center gap-2 bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm hover:bg-emerald-600 disabled:opacity-50">
-            <Plus size={16} /> Tambah
-          </button>
-        </form>
+        <div className="flex flex-col items-end gap-1">
+          <form onSubmit={handleCreate} className="flex gap-2">
+            <input
+              type="text" placeholder="Nama session..." value={newName}
+              onChange={e => setNewName(e.target.value)}
+              className="px-3 py-2 border border-gray-200 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            />
+            <button type="submit" disabled={creating || !newName.trim()}
+              className="flex items-center gap-2 bg-emerald-500 text-white px-4 py-2 rounded-lg text-sm hover:bg-emerald-600 disabled:opacity-50">
+              <Plus size={16} /> {creating ? 'Membuat...' : 'Tambah'}
+            </button>
+          </form>
+          {createError && <p className="text-xs text-red-500">{createError}</p>}
+        </div>
       </div>
 
       {loading ? (

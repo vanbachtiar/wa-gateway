@@ -2,11 +2,13 @@ import 'dotenv/config'
 import express from 'express'
 import cors from 'cors'
 import path from 'path'
+import Redis from 'ioredis'
 import swaggerJsdoc from 'swagger-jsdoc'
 import swaggerUi from 'swagger-ui-express'
 
 import { authMiddleware } from './middleware/auth.middleware'
 import { auditMiddleware } from './middleware/audit.middleware'
+import { inboxEvents } from '../utils/inbox-events'
 
 import authRoutes from './routes/auth.routes'
 import usersRoutes from './routes/users.routes'
@@ -21,6 +23,14 @@ import apiKeysRoutes from './routes/api-keys.routes'
 import auditLogsRoutes from './routes/audit-logs.routes'
 import metabaseBlastRoutes from './routes/metabase-blast.routes'
 import inboxRoutes, { inboxSseHandler } from './routes/inbox.routes'
+
+// Bridge: Worker publishes new inbox messages to Redis → API forwards to SSE listeners
+const redisSub = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379')
+redisSub.subscribe('wa:inbox-message')
+redisSub.on('message', (_channel, data) => {
+  const { sessionId, message } = JSON.parse(data)
+  inboxEvents.emit(sessionId, message)
+})
 
 const app = express()
 
@@ -71,7 +81,7 @@ app.use('/api/v1/metabase-blast', metabaseBlastRoutes)
 app.use('/api/v1/inbox', inboxRoutes)
 
 // Serve React frontend (production)
-const FRONTEND_DIST = process.env.FRONTEND_DIST ?? path.join(__dirname, '..', '..', 'frontend', 'dist')
+const FRONTEND_DIST = path.resolve(process.env.FRONTEND_DIST ?? path.join(__dirname, '..', '..', 'frontend', 'dist'))
 app.use(express.static(FRONTEND_DIST))
 app.get('/{*path}', (_req, res) => {
   res.sendFile(path.join(FRONTEND_DIST, 'index.html'))

@@ -49,6 +49,22 @@ describe('parseCsv', () => {
     expect(result[0]).toEqual({ name: 'Budi', phone: '628111111111' })
     expect(result[1]).toEqual({ name: 'Ani', phone: '628222222222' })
   })
+
+  test('handles multiline quoted fields (group blast use-case)', () => {
+    const message = 'ICARE : .\nKlik ICARE 2026-05-01 : 1\nKlik ICARE 2026-05-02 : 3'
+    const csv = `group_name,message\n"nitip nitip group","${message}"`
+    const result = parseCsv(csv)
+    expect(result).toHaveLength(1)
+    expect(result[0].group_name).toBe('nitip nitip group')
+    expect(result[0].message).toBe(message)
+  })
+
+  test('handles multiline quoted fields with CRLF', () => {
+    const csv = 'group_name,message\r\n"test group","line1\r\nline2\r\nline3"'
+    const result = parseCsv(csv)
+    expect(result).toHaveLength(1)
+    expect(result[0].message).toBe('line1\r\nline2\r\nline3')
+  })
 })
 
 describe('fetchCsv', () => {

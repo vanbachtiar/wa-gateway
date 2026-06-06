@@ -23,7 +23,7 @@ async function main() {
   }
 
   // Subscribe to Redis pub-sub commands from API process
-  await sub.subscribe('wa:connect', 'wa:disconnect', 'wa:send', 'wa:sync-groups')
+  await sub.subscribe('wa:connect', 'wa:disconnect', 'wa:send', 'wa:sync-groups', 'wa:inbox-reply')
 
   sub.on('message', async (channel, message) => {
     const data = JSON.parse(message)
@@ -55,6 +55,12 @@ async function main() {
     if (channel === 'wa:sync-groups') {
       await baileysManager.syncGroups(data.sessionId).catch(err =>
         console.error('Sync groups error:', err.message)
+      )
+    }
+
+    if (channel === 'wa:inbox-reply') {
+      await baileysManager.sendText(data.sessionId, data.jid, data.text).catch(err =>
+        console.error('Inbox reply send error:', err.message)
       )
     }
   })

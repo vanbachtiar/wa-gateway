@@ -105,26 +105,40 @@ function CreateJobModal({ sessions, onClose }: { sessions: any[]; onClose: () =>
   const [csvFile, setCsvFile] = useState<File | null>(null)
   const [manualPhones, setManualPhones] = useState('')
   const [saving, setSaving] = useState(false)
+  const [saveError, setSaveError] = useState('')
 
   async function handleSave() {
+    setSaveError('')
+    if (type === 'BLAST' && !csvFile) {
+      setSaveError('Upload file CSV terlebih dahulu.')
+      return
+    }
+    if (type === 'SCHEDULED' && !scheduledAt) {
+      setSaveError('Pilih waktu kirim terlebih dahulu.')
+      return
+    }
     setSaving(true)
     try {
-      if (type === 'BLAST' && csvFile) {
+      if (type === 'BLAST') {
         const fd = new FormData()
         fd.append('sessionId', sessionId)
         fd.append('name', name)
         fd.append('message', message)
-        fd.append('csv', csvFile)
+        fd.append('csv', csvFile!)
         await queueApi.createBlast(fd)
       } else if (type === 'SCHEDULED') {
         const phones = manualPhones.split('\n').map(p => p.trim()).filter(Boolean)
-        await queueApi.createScheduled({ sessionId, name, scheduledAt, recipients: phones.map(p => ({ phone: p, variables: {} })), content: { message } })
+        await queueApi.createScheduled({ sessionId, name, scheduledAt: new Date(scheduledAt).toISOString(), recipients: phones.map(p => ({ phone: p, variables: {} })), content: { message } })
       } else if (type === 'RECURRING') {
         const phones = manualPhones.split('\n').map(p => p.trim()).filter(Boolean)
         await queueApi.createRecurring({ sessionId, name, cronExpr, recipients: phones.map(p => ({ phone: p, variables: {} })), content: { message } })
       }
       onClose()
-    } finally { setSaving(false) }
+    } catch (err: any) {
+      setSaveError(err.response?.data?.error ?? 'Gagal menyimpan job')
+    } finally {
+      setSaving(false)
+    }
   }
 
   return (
@@ -165,7 +179,7 @@ function CreateJobModal({ sessions, onClose }: { sessions: any[]; onClose: () =>
               <label className="text-sm font-medium text-gray-700 block mb-1">Session</label>
               <select value={sessionId} onChange={e => setSessionId(e.target.value)} className="w-full px-3 py-2 border border-gray-200 rounded-lg text-sm">
                 <option value="">Pilih session...</option>
-                {sessions.filter((s: any) => s.status === 'CONNECTED').map((s: any) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                {sessions.map((s: any) => <option key={s.id} value={s.id}>{s.name}{s.status !== 'CONNECTED' ? ` (${s.status})` : ''}</option>)}
               </select>
             </div>
             <div>
@@ -211,7 +225,8 @@ function CreateJobModal({ sessions, onClose }: { sessions: any[]; onClose: () =>
           </div>
         )}
 
-        <div className="flex gap-3 mt-6">
+        {saveError && <p className="mt-3 text-xs text-red-500">{saveError}</p>}
+        <div className="flex gap-3 mt-3">
           <button onClick={onClose} className="px-4 py-2 border border-gray-200 rounded-lg text-sm hover:bg-gray-50">Batal</button>
           {step > 1 && <button onClick={() => setStep(s => s - 1)} className="px-4 py-2 border border-gray-200 rounded-lg text-sm hover:bg-gray-50">Kembali</button>}
           {step < 3 ? (

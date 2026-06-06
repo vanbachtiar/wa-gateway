@@ -7,20 +7,11 @@ export function extractCardUuid(publicUrl: string): string {
 }
 
 function assertSafeHost(parsed: URL): void {
-  if (parsed.protocol !== 'https:') throw new Error('Metabase URL must use HTTPS')
-  const h = parsed.hostname
-  if (
-    h === 'localhost' ||
-    /^127\./.test(h) ||
-    /^10\./.test(h) ||
-    /^172\.(1[6-9]|2\d|3[01])\./.test(h) ||
-    /^192\.168\./.test(h) ||
-    /^169\.254\./.test(h) ||
-    /^::1$/.test(h) ||
-    /^fc00:/i.test(h) ||
-    /^fe80:/i.test(h)
-  ) {
-    throw new Error('Metabase URL cannot point to internal hosts')
+  const allowedHosts = (process.env.METABASE_ALLOWED_HOSTS ?? '')
+    .split(',').map(h => h.trim()).filter(Boolean)
+  if (allowedHosts.length === 0) return
+  if (!allowedHosts.includes(parsed.host) && !allowedHosts.includes(parsed.hostname)) {
+    throw new Error(`Metabase host "${parsed.host}" not in METABASE_ALLOWED_HOSTS allowlist`)
   }
 }
 
@@ -42,16 +33,69 @@ export function parseRow(line: string): string[] {
   return result
 }
 
+// Character-by-character parser that correctly handles quoted fields containing newlines.
+function parseAllRows(csv: string): string[][] {
+  const rows: string[][] = []
+  let currentRow: string[] = []
+  let current = ''
+  let inQuotes = false
+
+  for (let i = 0; i < csv.length; i++) {
+    const char = csv[i]
+
+    if (inQuotes) {
+      if (char === '"') {
+        if (i + 1 < csv.length && csv[i + 1] === '"') {
+          current += '"'
+          i++
+        } else {
+          inQuotes = false
+        }
+      } else {
+        current += char
+      }
+    } else {
+      if (char === '"') {
+        inQuotes = true
+      } else if (char === ',') {
+        currentRow.push(current.trim())
+        current = ''
+      } else if (char === '\r' && i + 1 < csv.length && csv[i + 1] === '\n') {
+        currentRow.push(current.trim())
+        rows.push(currentRow)
+        currentRow = []
+        current = ''
+        i++
+      } else if (char === '\n') {
+        currentRow.push(current.trim())
+        rows.push(currentRow)
+        currentRow = []
+        current = ''
+      } else {
+        current += char
+      }
+    }
+  }
+
+  if (current !== '' || currentRow.length > 0) {
+    currentRow.push(current.trim())
+    if (currentRow.some(v => v !== '')) rows.push(currentRow)
+  }
+
+  return rows
+}
+
 export function parseCsv(csv: string): Record<string, string>[] {
-  const lines = csv.trim().split(/\r?\n/).filter(Boolean)
-  if (lines.length < 2) return []
-  const headers = parseRow(lines[0])
-  return lines.slice(1).map(line => {
-    const values = parseRow(line)
-    const row: Record<string, string> = {}
-    headers.forEach((h, i) => { row[h] = values[i] ?? '' })
-    return row
-  })
+  const rows = parseAllRows(csv.trim())
+  if (rows.length < 2) return []
+  const headers = rows[0]
+  return rows.slice(1)
+    .filter(row => row.some(v => v !== ''))
+    .map(values => {
+      const row: Record<string, string> = {}
+      headers.forEach((h, i) => { row[h] = values[i] ?? '' })
+      return row
+    })
 }
 
 export async function fetchCsv(publicUrl: string): Promise<string> {
@@ -65,8 +109,8 @@ export async function fetchCsv(publicUrl: string): Promise<string> {
 
 export async function previewData(publicUrl: string): Promise<{ columns: string[]; rows: Record<string, string>[] }> {
   const csv = await fetchCsv(publicUrl)
-  const lines = csv.trim().split(/\r?\n/).filter(Boolean)
-  const columns = lines.length > 0 ? parseRow(lines[0]) : []
+  const allRows = parseAllRows(csv.trim())
+  const columns = allRows.length > 0 ? allRows[0] : []
   const rows = parseCsv(csv).slice(0, 5)
   return { columns, rows }
 }

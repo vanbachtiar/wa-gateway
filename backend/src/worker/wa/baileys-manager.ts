@@ -15,8 +15,10 @@ import prisma from '../../prisma'
 import * as sessionService from '../../services/session.service'
 import { antiBanEngine } from '../../utils/anti-ban'
 import { dispatchWebhook } from '../../utils/webhook-dispatcher'
-import { inboxEvents } from '../../utils/inbox-events'
+import Redis from 'ioredis'
 import { detectMsgType, mimeToExt } from '../../utils/inbox-helpers'
+
+const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379')
 
 const SESSION_DIR = process.env.SESSION_DIR ?? './sessions'
 
@@ -151,6 +153,16 @@ export class BaileysManager {
 
   private async handleIncomingMessage(sessionId: string, msg: proto.IWebMessageInfo): Promise<void> {
     const from = msg.key.remoteJid ?? ''
+
+    // Skip non-personal JIDs: groups, broadcasts, newsletters
+    if (!from) return
+    if (from.endsWith('@g.us')) return
+    if (from.endsWith('@broadcast')) return
+    if (from.endsWith('@newsletter')) return
+
+    // Skip protocol/stub messages that have no actual content
+    if (!msg.message) return
+
     const phone = from.split('@')[0]
     const { type, text, mimeType, mediaName, hasMedia } = detectMsgType(msg)
 
@@ -212,7 +224,7 @@ export class BaileysManager {
         },
         update: {},
       })
-      inboxEvents.emit(sessionId, saved)
+      await redis.publish('wa:inbox-message', JSON.stringify({ sessionId, message: saved }))
     } catch (err) {
       console.error('Failed to save inbox message:', err)
     }

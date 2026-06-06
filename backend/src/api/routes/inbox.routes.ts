@@ -1,10 +1,11 @@
 import { Router, Request, Response } from 'express'
 import { z } from 'zod'
+import Redis from 'ioredis'
 import prisma from '../../prisma'
-import { baileysManager } from '../../worker/wa/baileys-manager'
 import { inboxEvents } from '../../utils/inbox-events'
 import { verifyAccessToken } from '../../utils/token'
 
+const redis = new Redis(process.env.REDIS_URL ?? 'redis://localhost:6379')
 const router = Router()
 
 // SSE endpoint — registered separately in server.ts (before authMiddleware)
@@ -46,10 +47,14 @@ router.get('/chats', async (req, res) => {
       where: { sessionId, jid: latest.jid, direction: 'OUT' },
       orderBy: { timestamp: 'desc' },
     })
+    const lastReadStr = await redis.get(`inbox:read:${sessionId}:${encodeURIComponent(latest.jid)}`)
+    const lastReadAt = lastReadStr ? new Date(lastReadStr) : new Date(0)
+    const lastOutAt = lastOut?.timestamp ?? new Date(0)
+    const cutoff = lastReadAt > lastOutAt ? lastReadAt : lastOutAt
     const unreadCount = await prisma.inboxMessage.count({
       where: {
         sessionId, jid: latest.jid, direction: 'IN',
-        timestamp: { gt: lastOut?.timestamp ?? new Date(0) },
+        timestamp: { gt: cutoff },
       },
     })
     return { jid: latest.jid, senderName: latest.senderName, lastMessage: latest, unreadCount }
@@ -79,6 +84,22 @@ router.get('/chats/:jid/messages', async (req, res) => {
   res.json({ messages, total })
 })
 
+// POST /chats/:jid/read — mark all messages in this chat as read
+router.post('/chats/:jid/read', async (req, res) => {
+  const { sessionId } = req.body
+  const jid = decodeURIComponent(req.params.jid)
+  if (!sessionId) { res.status(400).json({ error: 'sessionId required' }); return }
+
+  const session = await prisma.session.findUnique({ where: { id: sessionId } })
+  if (!session) { res.status(404).json({ error: 'Session not found' }); return }
+  if (req.user!.role !== 'ADMIN' && session.userId !== req.user!.userId) {
+    res.status(403).json({ error: 'Forbidden' }); return
+  }
+
+  await redis.set(`inbox:read:${sessionId}:${encodeURIComponent(jid)}`, new Date().toISOString())
+  res.json({ ok: true })
+})
+
 // POST /chats/:jid/reply
 router.post('/chats/:jid/reply', async (req, res) => {
   const schema = z.object({ sessionId: z.string(), text: z.string().min(1) })
@@ -96,7 +117,7 @@ router.post('/chats/:jid/reply', async (req, res) => {
   if (session.status !== 'CONNECTED') { res.status(400).json({ error: 'Session not connected' }); return }
 
   try {
-    await baileysManager.sendText(sessionId, jid, text)
+    await redis.publish('wa:inbox-reply', JSON.stringify({ sessionId, jid, text }))
     const saved = await prisma.inboxMessage.create({
       data: {
         sessionId, jid,

@@ -153,6 +153,7 @@ export default function Inbox() {
     setMessages(data.messages)
     setLoading(false)
     setChats(prev => prev.map((c: any) => c.jid === jid ? { ...c, unreadCount: 0 } : c))
+    inboxApi.markRead(sessionId, jid).catch(() => {})
   }
 
   async function handleReply() {
