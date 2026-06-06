@@ -62,4 +62,11 @@ describe('FlowService', () => {
       expect(result).toBeNull()
     })
   })
+
+  describe('copyToSession', () => {
+    it('throws when source flow not found', async () => {
+      ;(mockPrisma.flow.findUnique as jest.Mock).mockResolvedValue(null)
+      await expect(FlowService.copyToSession('nonexistent', 'sess2')).rejects.toThrow('Source flow not found')
+    })
+  })
 })

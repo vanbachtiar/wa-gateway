@@ -1,4 +1,5 @@
 import prisma from '../prisma'
+import { Prisma } from '@prisma/client'
 import { FlowDefinition } from '../types/flow.types'
 
 export const FlowService = {
@@ -18,7 +19,7 @@ export const FlowService = {
       data: {
         sessionId,
         name,
-        definition: { nodes: [], edges: [] } as any,
+        definition: { nodes: [], edges: [] } as unknown as Prisma.InputJsonValue,
       },
     })
   },
@@ -29,7 +30,16 @@ export const FlowService = {
     isActive?: boolean
     priority?: number
   }) {
-    return prisma.flow.update({ where: { id }, data: data as any })
+    const { definition, ...rest } = data
+    return prisma.flow.update({
+      where: { id },
+      data: {
+        ...rest,
+        ...(definition !== undefined && {
+          definition: definition as unknown as Prisma.InputJsonValue,
+        }),
+      },
+    })
   },
 
   async delete(id: string) {
@@ -43,7 +53,7 @@ export const FlowService = {
       data: {
         sessionId: targetSessionId,
         name: `${source.name} (copy)`,
-        definition: source.definition as any,
+        definition: source.definition as unknown as Prisma.InputJsonValue,
         isActive: false,
       },
     })
