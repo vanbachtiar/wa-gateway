@@ -98,6 +98,11 @@ async function findMatchingFlow(
   return null
 }
 
+function getNextNodeId(nodeId: string, def: FlowDefinition): string | null {
+  const edge = def.edges.find((e) => e.source === nodeId)
+  return edge?.target ?? null
+}
+
 async function runFlow(
   jid: string,
   sessionId: string,
@@ -107,23 +112,39 @@ async function runFlow(
   def: FlowDefinition,
   incomingText: string,
   sock: WASocket,
-  timeoutMinutes: number
+  timeoutMinutes: number,
+  isResume: boolean = false
 ): Promise<void> {
   let nodeId: string | null = startNodeId
   let vars = { ...variables }
+  let iterations = 0
+  const MAX_ITERATIONS = 100
 
   while (nodeId) {
+    if (++iterations > MAX_ITERATIONS) {
+      console.warn('[FlowEngine] Max iterations reached, aborting flow')
+      await prisma.conversationState.deleteMany({ where: { jid, sessionId } })
+      break
+    }
+
     const node = def.nodes.find((n) => n.id === nodeId)
     if (!node) break
 
     const executeNode = getExecuteNode()
     const result = await executeNode(node, def, vars, incomingText, jid, sock)
 
-    if ('variables' in result && result.variables) {
-      vars = result.variables as Record<string, string>
-    }
-
+    // --- waitReply: handle BEFORE applying result.variables ---
     if (result.type === 'waitReply') {
+      if (isResume && nodeId === startNodeId) {
+        // Resume path: apply captured variables (reply text), advance to next node
+        if ('variables' in result && result.variables) {
+          vars = result.variables as Record<string, string>
+        }
+        nodeId = getNextNodeId(node.id, def)
+        isResume = false // only treat the very first node as a resume
+        continue
+      }
+      // First visit: save state with current vars (no captured text yet), pause
       const expiresAt = new Date(Date.now() + timeoutMinutes * 60 * 1000)
       await prisma.conversationState.upsert({
         where: { jid_sessionId: { jid, sessionId } },
@@ -131,6 +152,11 @@ async function runFlow(
         update: { currentNodeId: result.currentNodeId, variables: vars as any, expiresAt, flowId },
       })
       return
+    }
+
+    // Apply variables for all other result types
+    if ('variables' in result && result.variables) {
+      vars = result.variables as Record<string, string>
     }
 
     if (result.type === 'end') {
@@ -147,7 +173,7 @@ async function runFlow(
       if (!triggerNode) return
       const edge = targetDef.edges.find((e) => e.source === triggerNode.id)
       if (!edge) return
-      await runFlow(jid, sessionId, result.targetFlowId, edge.target, {}, targetDef, incomingText, sock, timeoutMinutes)
+      await runFlow(jid, sessionId, result.targetFlowId, edge.target, {}, targetDef, incomingText, sock, timeoutMinutes, false)
       return
     }
 
@@ -218,7 +244,8 @@ export const FlowEngine = {
       const def = flow.definition as unknown as FlowDefinition
       const timeoutMinutes = await getTimeoutMinutes(sessionId)
 
-      await runFlow(jid, sessionId, flowId, currentNodeId, variables, def, text, sock, timeoutMinutes)
+      const isResume = !!state
+      await runFlow(jid, sessionId, flowId, currentNodeId, variables, def, text, sock, timeoutMinutes, isResume)
     } catch (err) {
       console.error('[FlowEngine] Error handling message:', err)
     }
