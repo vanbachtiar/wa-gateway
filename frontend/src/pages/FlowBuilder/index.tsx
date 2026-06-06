@@ -1,17 +1,17 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { useNodesState, useEdgesState, Node, Edge } from '@xyflow/react'
 import FlowSidebar from './FlowSidebar'
 import FlowCanvas from './FlowCanvas'
 import PropertiesPanel from './PropertiesPanel'
 import { Flow } from '../../types/flow'
-import { Node, Edge } from '@xyflow/react'
 
 export default function FlowBuilder() {
   const [searchParams] = useSearchParams()
   const sessionId = searchParams.get('session') ?? ''
   const [selectedFlow, setSelectedFlow] = useState<Flow | null>(null)
-  const [nodes, setNodes] = useState<Node[]>([])
-  const [edges, setEdges] = useState<Edge[]>([])
+  const [nodes, setNodes, onNodesChange] = useNodesState<Node>([])
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([])
   const [selectedNode, setSelectedNode] = useState<Node | null>(null)
 
   return (
@@ -31,10 +31,9 @@ export default function FlowBuilder() {
           <FlowCanvas
             nodes={nodes}
             edges={edges}
-            onNodesChange={setNodes}
-            onEdgesChange={setEdges}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
             onNodeSelect={setSelectedNode}
-            onSave={async () => {}}
             flowId={selectedFlow.id}
           />
         ) : (
@@ -48,6 +47,7 @@ export default function FlowBuilder() {
           node={selectedNode}
           onChange={(updated) => {
             setNodes((ns) => ns.map((n) => n.id === updated.id ? updated : n))
+            setSelectedNode(updated)
           }}
           onClose={() => setSelectedNode(null)}
         />

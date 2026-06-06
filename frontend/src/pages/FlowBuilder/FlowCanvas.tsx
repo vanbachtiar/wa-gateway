@@ -1,8 +1,8 @@
-import { useCallback, useRef, useEffect } from 'react'
+import { useCallback, useRef } from 'react'
 import {
   ReactFlow, Background, Controls, MiniMap,
-  addEdge, useNodesState, useEdgesState,
   Connection, Edge, Node, NodeTypes, ReactFlowInstance,
+  OnNodesChange, OnEdgesChange,
 } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
@@ -49,37 +49,34 @@ const VALID_NODE_TYPES = new Set<string>(NODE_TYPE_LIST)
 interface FlowCanvasProps {
   nodes: Node[]
   edges: Edge[]
-  onNodesChange: (nodes: Node[]) => void
-  onEdgesChange: (edges: Edge[]) => void
+  onNodesChange: OnNodesChange
+  onEdgesChange: OnEdgesChange
   onNodeSelect: (node: Node | null) => void
-  onSave: () => Promise<void>
   flowId: string
 }
 
 export default function FlowCanvas({
-  nodes: initialNodes,
-  edges: initialEdges,
+  nodes,
+  edges,
+  onNodesChange,
+  onEdgesChange,
   onNodeSelect,
   flowId,
 }: FlowCanvasProps) {
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node>(initialNodes)
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>(initialEdges)
   const rfInstance = useRef<ReactFlowInstance<Node, Edge> | null>(null)
   const idCounter = useRef(Date.now())
 
-  // Sync when parent provides new initial nodes/edges (flow selection change)
-  useEffect(() => {
-    setNodes(initialNodes)
-  }, [initialNodes, setNodes])
-
-  useEffect(() => {
-    setEdges(initialEdges)
-  }, [initialEdges, setEdges])
-
   const onConnect = useCallback(
-    (connection: Connection) =>
-      setEdges((eds) => addEdge({ ...connection, id: `e-${Date.now()}` }, eds)),
-    [setEdges]
+    (connection: Connection) => {
+      const newEdge: Edge = {
+        ...connection,
+        id: `e-${Date.now()}`,
+        source: connection.source ?? '',
+        target: connection.target ?? '',
+      }
+      onEdgesChange([{ type: 'add', item: newEdge }])
+    },
+    [onEdgesChange]
   )
 
   const onNodeClick = useCallback((_: React.MouseEvent, node: Node) => {
@@ -108,8 +105,8 @@ export default function FlowCanvas({
       position,
       data: { ...NODE_DEFAULTS[nodeType] },
     }
-    setNodes((nds) => [...nds, newNode])
-  }, [setNodes])
+    onNodesChange([{ type: 'add', item: newNode }])
+  }, [onNodesChange])
 
   const handleSave = useCallback(async () => {
     const definition: FlowDefinition = {
