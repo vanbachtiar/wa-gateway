@@ -52,6 +52,9 @@ model Session {
   groups        WaGroup[]
   blacklist     PhoneBlacklist[]
   inboxMessages InboxMessage[]
+  flows              Flow[]
+  conversationStates ConversationState[]
+  flowConfig         FlowConfig?
 }
 
 enum SessionStatus {
@@ -251,4 +254,44 @@ model InboxMessage {
   @@unique([sessionId, waMessageId])
   @@index([sessionId, jid, timestamp])
   @@index([sessionId, timestamp])
+}
+
+model Flow {
+  id         String   @id @default(cuid())
+  sessionId  String
+  name       String
+  definition Json     // { nodes: FlowNode[], edges: FlowEdge[] }
+  isActive   Boolean  @default(true)
+  priority   Int      @default(0)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  session            Session             @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  conversationStates ConversationState[]
+}
+
+model ConversationState {
+  id            String   @id @default(cuid())
+  jid           String
+  sessionId     String
+  flowId        String
+  currentNodeId String
+  variables     Json     @default("{}")
+  expiresAt     DateTime
+  updatedAt     DateTime @updatedAt
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  flow    Flow    @relation(fields: [flowId], references: [id], onDelete: Cascade)
+
+  @@unique([jid, sessionId])
+  @@index([sessionId, expiresAt])
+}
+
+model FlowConfig {
+  id                  String  @id @default(cuid())
+  sessionId           String  @unique
+  stateTimeoutMinutes Int     @default(30)
+  fallbackMessage     String?
+
+  session Session @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 }
