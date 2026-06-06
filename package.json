@@ -2,11 +2,17 @@
   "name": "wa-gateway",
   "version": "2.0.0",
   "private": true,
-  "workspaces": ["backend", "frontend"],
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
   "scripts": {
     "dev:api": "cd backend && npm run dev:api",
     "dev:worker": "cd backend && npm run dev:worker",
     "build": "cd frontend && npm run build && cd ../backend && npm run build",
     "start": "pm2 start ecosystem.config.js"
+  },
+  "dependencies": {
+    "pm2": "^7.0.1"
   }
 }
