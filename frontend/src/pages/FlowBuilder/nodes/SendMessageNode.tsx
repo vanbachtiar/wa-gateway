@@ -1,4 +1,5 @@
-import { Handle, Position, NodeProps } from '@xyflow/react'
+import { Handle, Position } from '@xyflow/react'
+import type { NodeProps } from '@xyflow/react'
 
 export default function SendMessageNode({ data, selected }: NodeProps) {
   const d = data as { messageType?: string; text?: string }

@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import { flowsApi } from '../../api/flows'
-import { Flow, FlowConfig } from '../../types/flow'
+import type { Flow, FlowConfig } from '../../types/flow'
 
 interface FlowSidebarProps {
   sessionId: string

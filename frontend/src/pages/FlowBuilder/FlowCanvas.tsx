@@ -1,9 +1,8 @@
 import { useCallback, useRef } from 'react'
 import {
   ReactFlow, Background, Controls, MiniMap,
-  Connection, Edge, Node, NodeTypes, ReactFlowInstance,
-  OnNodesChange, OnEdgesChange,
 } from '@xyflow/react'
+import type { Connection, Edge, Node, NodeTypes, ReactFlowInstance, OnNodesChange, OnEdgesChange } from '@xyflow/react'
 import '@xyflow/react/dist/style.css'
 
 import TriggerNode from './nodes/TriggerNode'
@@ -16,7 +15,7 @@ import SetVariableNode from './nodes/SetVariableNode'
 import JumpFlowNode from './nodes/JumpFlowNode'
 import EndNode from './nodes/EndNode'
 import { flowsApi } from '../../api/flows'
-import { FlowDefinition, FlowNodeType } from '../../types/flow'
+import type { FlowDefinition, FlowNodeType } from '../../types/flow'
 
 const nodeTypes: NodeTypes = {
   trigger: TriggerNode,

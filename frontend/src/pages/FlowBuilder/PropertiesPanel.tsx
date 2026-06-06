@@ -1,5 +1,5 @@
 import React from 'react'
-import { Node } from '@xyflow/react'
+import type { Node } from '@xyflow/react'
 
 interface PropertiesPanelProps {
   node: Node

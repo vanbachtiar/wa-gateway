@@ -1,5 +1,5 @@
 import client from './client'
-import { Flow, FlowConfig, FlowDefinition } from '../types/flow'
+import type { Flow, FlowConfig, FlowDefinition } from '../types/flow'
 
 export const flowsApi = {
   list: (sessionId: string) =>

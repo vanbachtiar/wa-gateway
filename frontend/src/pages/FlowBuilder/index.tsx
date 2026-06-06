@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useNodesState, useEdgesState, Node, Edge } from '@xyflow/react'
+import { useNodesState, useEdgesState } from '@xyflow/react'
+import type { Node, Edge } from '@xyflow/react'
 import FlowSidebar from './FlowSidebar'
 import FlowCanvas from './FlowCanvas'
 import PropertiesPanel from './PropertiesPanel'
-import { Flow } from '../../types/flow'
+import type { Flow } from '../../types/flow'
 
 export default function FlowBuilder() {
   const [searchParams] = useSearchParams()

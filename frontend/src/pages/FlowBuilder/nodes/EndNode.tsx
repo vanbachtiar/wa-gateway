@@ -1,4 +1,5 @@
-import { Handle, Position, NodeProps } from '@xyflow/react'
+import { Handle, Position } from '@xyflow/react'
+import type { NodeProps } from '@xyflow/react'
 
 export default function EndNode({ selected }: NodeProps) {
   return (
