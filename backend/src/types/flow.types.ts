@@ -10,18 +10,13 @@ export type FlowNodeType =
   | 'jumpFlow'
   | 'end'
 
-export interface FlowNode {
-  id: string
-  type: FlowNodeType
-  data: Record<string, unknown>
-  position: { x: number; y: number }
-}
-
 export interface FlowEdge {
   id: string
   source: string
   target: string
   label?: string
+  sourceHandle?: string  // handle id on source node (e.g. 'true' or 'false' for ConditionNode)
+  targetHandle?: string
 }
 
 export interface FlowDefinition {
@@ -73,6 +68,22 @@ export interface SetVariableData {
 export interface JumpFlowData {
   targetFlowId: string
 }
+
+type NodeDataMap = {
+  trigger:      TriggerData
+  sendMessage:  SendMessageData
+  condition:    ConditionData
+  delay:        DelayData
+  waitReply:    WaitReplyData
+  apiCall:      ApiCallData
+  setVariable:  SetVariableData
+  jumpFlow:     JumpFlowData
+  end:          Record<string, never>
+}
+
+export type FlowNode = {
+  [K in FlowNodeType]: { id: string; type: K; data: NodeDataMap[K]; position: { x: number; y: number } }
+}[FlowNodeType]
 
 export type ExecuteResult =
   | { type: 'continue'; nextNodeId: string | null }
